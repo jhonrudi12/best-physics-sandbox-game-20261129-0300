@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>TUMBLEYARD — Physics Sandbox</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #20242e; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 7px 16px 5px; color: #f4f6f8; background: #20242e; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; }
+  header h1 span { color: #f2c94c; }
+  header p { margin: 0; font-size: 13px; color: #aab2c0; }
+  #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; background: #2a2f3c; border-top: 1px solid #3a4152; border-bottom: 1px solid #3a4152; }
+  #toolbar .label { color: #aab2c0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-right: 2px; }
+  button.tool, button.act { border: 1px solid #3a4152; background: #353b49; color: #f4f6f8; font-size: 14px; padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+  button.tool:hover, button.act:hover { background: #454c5e; }
+  button.tool.active { background: #f2c94c; color: #20242e; border-color: #f2c94c; font-weight: 700; }
+  button.tool .key { opacity: 0.6; font-size: 11px; margin-left: 4px; }
+  button.act { background: #3d6fb4; border-color: #3d6fb4; }
+  button.act.warn { background: #8a3d3d; border-color: #8a3d3d; }
+  #controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 6px 14px; background: #242832; color: #dfe3ea; font-size: 13px; }
+  #controls label { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  #controls input[type="range"] { width: 110px; accent-color: #f2c94c; }
+  #controls select { background: #353b49; color: #f4f6f8; border: 1px solid #3a4152; border-radius: 6px; padding: 4px 6px; font-size: 13px; }
+  #controls .value { color: #f2c94c; font-weight: 700; min-width: 34px; }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #statusbar { display: flex; gap: 18px; align-items: center; padding: 5px 14px; background: #20242e; color: #aab2c0; font-size: 13px; border-top: 1px solid #3a4152; }
+  #statusbar b { color: #f4f6f8; }
+  #statusbar #message { color: #f2c94c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  footer { padding: 4px 14px 6px; background: #20242e; color: #7c8494; font-size: 12px; }
+  footer kbd { background: #353b49; border: 1px solid #4a5162; border-radius: 4px; padding: 0 5px; color: #dfe3ea; font-family: inherit; }
+  /* Read aloud, never shown: the status line screen readers announce. */
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Screenshot mode: compact chrome, maximum canvas. */
+  body.shot #controls, body.shot footer { display: none; }
+  body.shot header p { display: none; }
+  body.shot header { padding: 4px 16px 3px; }
+  body.shot header h1 { font-size: 19px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TUMBLE<span>YARD</span></h1>
+  <p>Physics sandbox — build it, break it, launch it.</p>
+</header>
+<div id="toolbar" role="toolbar" aria-label="Build tools">
+  <span class="label">Build</span>
+  <button class="tool active" data-tool="grab" title="Drag parts around, fling them (1)">Grab<span class="key">1</span></button>
+  <button class="tool" data-tool="block" title="Drop a wood or steel block (2)">Block<span class="key">2</span></button>
+  <button class="tool" data-tool="beam" title="Drag to place a plank (3)">Beam<span class="key">3</span></button>
+  <button class="tool" data-tool="ball" title="Drop a bouncy ball (4)">Ball<span class="key">4</span></button>
+  <button class="tool" data-tool="wheel" title="Drop a rolling wheel (5)">Wheel<span class="key">5</span></button>
+  <button class="tool" data-tool="rope" title="Drag to hang a rope — it snaps under strain (6)">Rope<span class="key">6</span></button>
+  <button class="tool" data-tool="spring" title="Drag to place a spring (7)">Spring<span class="key">7</span></button>
+  <button class="tool" data-tool="tnt" title="Place TNT — click it again to detonate (8)">TNT<span class="key">8</span></button>
+  <button class="tool" data-tool="pin" title="A fixed anchor point (9)">Pin<span class="key">9</span></button>
+  <button class="tool" data-tool="weld" title="Join two nearby parts together (0)">Weld<span class="key">0</span></button>
+  <button class="tool" data-tool="erase" title="Remove a part (X)">Erase<span class="key">X</span></button>
+  <span style="flex:1"></span>
+  <button class="act" id="release-btn" title="Release the ball / start the challenge (R)">▶ Release</button>
+  <button class="act" id="pause-btn" title="Pause or resume (Space)">Pause</button>
+  <button class="act warn" id="clear-btn" title="Clear the yard (C)">Clear</button>
+</div>
+<div id="controls">
+  <label>Challenge
+    <select id="mode-select">
+      <option value="sandbox" selected>Free Play</option>
+      <option value="bridge">Bridge the Gap</option>
+      <option value="tower">Tower Up</option>
+      <option value="knockdown">Knockdown</option>
+    </select>
+  </label>
+  <label>Gravity <input id="gravity" type="range" min="0" max="2" step="0.1" value="1"><span class="value" id="gravity-value">1.0×</span></label>
+  <label>Wind <input id="wind" type="range" min="-1" max="1" step="0.1" value="0"><span class="value" id="wind-value">0</span></label>
+  <button class="act" id="save-btn" title="Save this build in the browser (Ctrl+S)">Save build</button>
+  <button class="act" id="load-btn" title="Load the saved build (Ctrl+L)">Load build</button>
+  <button class="act" id="sound-btn" title="Toggle sound">Sound on</button>
+</div>
+<div id="stage"><canvas id="game" aria-label="TUMBLEYARD physics sandbox: build structures with beams, blocks, balls, wheels, ropes and TNT"></canvas></div>
+<div id="statusbar">
+  <b id="parts">Parts 0</b>
+  <b id="score">Score 0</b>
+  <span id="mode">Free Play</span>
+  <span id="message"></span>
+</div>
+<footer>
+  <kbd>1</kbd>–<kbd>0</kbd> tools · <kbd>X</kbd> erase · drag beams, ropes and springs · drag parts to fling them · <kbd>Space</kbd> pause · <kbd>R</kbd> release the ball · <kbd>C</kbd> clear · <kbd>Ctrl+S</kbd> save build
+</footer>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
